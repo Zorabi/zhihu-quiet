@@ -2,7 +2,7 @@
 // @name         知乎静阅
 // @name:zh-CN   知乎静阅
 // @namespace    dongx.zhihuquiet
-// @version      2.0.17
+// @version      2.0.18
 // @description  知乎桌面阅读优化脚本：响应式布局、浅色／知乎默认／石墨灰配色，支持正文与评论主题适配、悬浮收起、返回顶部和关键词去跳转。
 // @author       dongx
 // 原始脚本：知乎简化 1.36，作者 chengdu，MIT；个人修改 Copyright (c) 2026 dongx，AGPL-3.0-only。
@@ -707,9 +707,7 @@
         div:has(> a[href*="glory_adreaper"]),
         .TopstoryItem:has(a[href*="sugar.zhihu.com"]),
         .TopstoryItem:has(a[href*="glory_adreaper"]),
-        .Card:has(a[href*="sugar.zhihu.com"]),
-        .Card:has(a[href*="glory_adreaper"]),
-        [data-zh-blocked-ad="true"] {
+        [data-zh-blocked-ad="true"]:not(.AnswersNavWrapper) {
             display: none !important;
         }
         `;
@@ -3072,6 +3070,7 @@
             const kanshanScope = document.querySelector('.Question-main, .Topstory-mainColumn, .Question-mainColumn') || document.body;
             const potentialKanshanBoxes = kanshanScope.querySelectorAll('.Card:not([data-is-kanshan]), [role="region"]:not([data-is-kanshan]), [class*="Kanshan"]:not([data-is-kanshan]), [class*="kanshan"]:not([data-is-kanshan])');
             potentialKanshanBoxes.forEach(box => {
+                if (isAnswerListContainer(box)) return;
                 if (box.children.length > 0 && box.children.length < 8) {
                     const text = box.textContent || '';
                     if (
@@ -3087,16 +3086,28 @@
     }
 
     // ---------- 模块 11：推广卡片与追踪链接净化 ----------
+    function isAnswerListContainer(element) {
+        const list = '.Question-main, .Question-mainColumn, .QuestionAnswer-content, .QuestionAnswers-answers, .AnswersNavWrapper, [data-zop-questionanswerlist], .List:has(.AnswerItem)';
+        return element.matches(list) || Boolean(element.querySelector(list + ', .List-item .AnswerItem'));
+    }
+
     function scanAds() {
+        // 推广链接可能插在回答导航卡内，不能把导航卡和整列回答一起隐藏。
+        document.querySelectorAll('[data-zh-blocked-ad="true"]').forEach(container => {
+            if (!isAnswerListContainer(container)) return;
+            if (container.style.display === 'none') container.style.removeProperty('display');
+            container.removeAttribute('data-zh-blocked-ad');
+        });
         document.querySelectorAll(SELECTORS.adLinks).forEach(link => {
             const hostCard = link.closest('.TopstoryItem, .Card, [class*="Pc-Business-Card"], [class*="Business-Card"], [class*="TopFeedBanner"]') || link.parentElement;
-            if (hostCard && hostCard !== document.body && hostCard !== document.documentElement) {
+            if (hostCard && hostCard !== document.body && hostCard !== document.documentElement && !isAnswerListContainer(hostCard)) {
                 hostCard.style.setProperty('display', 'none', 'important');
                 hostCard.setAttribute('data-zh-blocked-ad', 'true');
             }
         });
 
         document.querySelectorAll(SELECTORS.adContainers).forEach(el => {
+            if (isAnswerListContainer(el)) return;
             el.style.setProperty('display', 'none', 'important');
             el.setAttribute('data-zh-blocked-ad', 'true');
         });
