@@ -2,7 +2,7 @@
 // @name         知乎静阅
 // @name:zh-CN   知乎静阅
 // @namespace    dongx.zhihuquiet
-// @version      2.0.16
+// @version      2.0.17
 // @description  知乎桌面阅读优化脚本：响应式布局、浅色／知乎默认／石墨灰配色，支持正文与评论主题适配、悬浮收起、返回顶部和关键词去跳转。
 // @author       dongx
 // 原始脚本：知乎简化 1.36，作者 chengdu，MIT；个人修改 Copyright (c) 2026 dongx，AGPL-3.0-only。
@@ -756,7 +756,6 @@
             div[role="complementary"],
             aside,
             .Topstory-container > div:nth-child(2),
-            .Question-main > div:nth-child(2),
             .Profile-main > div:nth-child(2),
             [data-zh-search-sidebar="true"] {
                 display: none !important;
@@ -2829,8 +2828,9 @@
             }
         });
 
-        // 结构级兜底：首页、问题页、个人/机构主页
+        // 结构级兜底：首页、个人/机构主页。问题页的子节点顺序不固定，只按侧栏标识隐藏。
         document.querySelectorAll(SELECTORS.mainContainers).forEach(container => {
+            if (container.matches('.Question-main')) return;
             const columns = Array.from(container.children).filter(
                 c => !c.id?.startsWith('zh-') && c.tagName !== 'STYLE' && c.tagName !== 'SCRIPT'
             );
