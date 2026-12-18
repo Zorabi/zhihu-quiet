@@ -2,7 +2,7 @@
 // @name         知乎静阅
 // @name:zh-CN   知乎静阅
 // @namespace    dongx.zhihuquiet
-// @version      2.2.1
+// @version      2.2.2
 // @description  知乎桌面阅读优化脚本：响应式布局；浅色／深色直接切换知乎自带主题，另含脚本自带的石墨灰配色；支持悬浮收起、返回顶部和关键词去跳转。
 // @author       dongx
 // 原始脚本：知乎简化 1.36，作者 chengdu，MIT；个人修改 Copyright (c) 2026 dongx，AGPL-3.0-only。
@@ -123,9 +123,13 @@
             cleaned[key] = typeof value === typeof fallback ? value : fallback;
         }
         if (cleaned.readingTheme === 'system') cleaned.readingTheme = 'light';
-        // 旧版的「知乎默认」(original) 已移除：迁移到知乎当前正在使用的主题
+        // 旧版的「知乎默认」(original) 已移除：迁移到知乎当时正在使用的主题。
+        // 脚本在 document-start 运行时 <html> 往往还没解析出来，读不到 data-theme，这里读知乎的主题 Cookie。
         if (cleaned.readingTheme === 'original') {
-            cleaned.readingTheme = document.documentElement?.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+            const siteTheme = readCookie('themeApp');
+            const siteMode = readCookie('themeModeApp');
+            const systemDark = siteMode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            cleaned.readingTheme = siteTheme === 'dark' || (siteTheme !== 'light' && systemDark) ? 'dark' : 'light';
         }
         if (!['light', 'dark', 'graphite'].includes(cleaned.readingTheme)) cleaned.readingTheme = 'graphite';
         return cleaned;
@@ -250,10 +254,6 @@
         }
 
         let css = `
-        /* 版心两侧留白：宽窗口按视口比例收放，窄窗口也至少各留 30px——
-           右缘的悬浮工具条（贴边 32px 宽）只占这条边沟，不再压住正文 */
-        :root { --zh-frame: max(clamp(16px, 4vw, 48px), 60px); }
-
         /* 通用精致过渡（只过渡视觉属性，绝不过渡 width/left/transform，避免吸底栏与布局重算时产生抖动） */
         .Topstory-container, .Question-main, .Search-container, .Post-NormalMain, .Post-Main {
             transition: background-color 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
@@ -981,7 +981,7 @@
             box-sizing: border-box !important;
         }
         html.zh-question-layout .QuestionPage [data-zh-question-shell="outer"] {
-            width: calc(100% - var(--zh-frame)) !important;
+            width: calc(100% - clamp(16px, 4vw, 48px)) !important;
             max-width: 1000px !important;
             /* 回答区与首页卡片一致留 16px 左右内边距：去掉侧栏后正文列会铺到窗口边缘，文字贴边排满像被截断 */
             padding-inline: 16px !important;
@@ -998,7 +998,7 @@
         }
         html.zh-question-layout .QuestionPage .QuestionHeader .QuestionHeader-content,
         html.zh-question-layout .QuestionPage .QuestionHeader-footer-inner {
-            width: calc(100% - var(--zh-frame)) !important;
+            width: calc(100% - clamp(16px, 4vw, 48px)) !important;
             max-width: 1000px !important;
             margin-inline: auto !important;
             padding-inline: 0 !important;
@@ -1087,7 +1087,7 @@
         html.zh-question-layout .QuestionPage .QuestionHeader-footer-inner button:focus { outline: none; box-shadow: none; }
         html.zh-question-layout .QuestionPage .QuestionHeader-footer-inner button:focus-visible,
         html.zh-question-layout .QuestionPage .QuestionHeader-footer-inner button:hover {
-            background: var(--zh-reading-line, rgba(127, 127, 127, 0.16)) !important;
+            background: var(--zh-hover-line, #edf1f5) !important;
         }
         html.zh-question-layout .Question-mainColumn,
         html.zh-question-layout .QuestionAnswer-content,
@@ -1116,7 +1116,7 @@
             css += `
             .Topstory-container, .Question-main, .Search-container,
             .Profile-main, .QuestionHeader-content {
-                width: calc(100% - var(--zh-frame)) !important;
+                width: calc(100% - clamp(16px, 4vw, 48px)) !important;
                 max-width: 1000px !important;
                 min-width: 0 !important;
                 margin-inline: auto !important;
@@ -1152,7 +1152,7 @@
                 margin-inline: auto !important;
             }
             .ContentItem-actions.is-fixed, .RichContent-actions.is-fixed {
-                max-width: calc(100% - var(--zh-frame)) !important;
+                max-width: calc(100% - clamp(16px, 4vw, 48px)) !important;
             }
             `;
         }
@@ -1562,7 +1562,7 @@
         #zh-simplify-panel .zh-theme-buttons { display: flex; gap: 8px; margin-top: 10px; }
         #zh-simplify-panel .zh-theme-button {
             flex: 1; padding: 8px 12px; border: 0; border-radius: 6px;
-            background: var(--zh-panel-chip, #f1f3f5); color: inherit; font: inherit; cursor: pointer;
+            background: var(--zh-panel-chip, #f1f3f5); color: var(--zh-panel-btn-fg, #555); font: inherit; cursor: pointer;
         }
         #zh-simplify-panel .zh-theme-button[aria-pressed="true"] { background: var(--zh-panel-chip-active, #e5efff); color: var(--zh-panel-accent, #1763bf); }
         #zh-simplify-panel .zh-theme-button:hover { background: var(--zh-panel-chip-hover, #e4e8ed); }
@@ -1706,7 +1706,7 @@
         }
         html body .AppHeader [data-zh-header-action]:focus { outline: none; box-shadow: none; }
         html body .AppHeader [data-zh-header-action]:focus-visible {
-            background: var(--zh-reading-line, rgba(127, 127, 127, 0.16)) !important;
+            background: var(--zh-hover-line, #edf1f5) !important;
         }
         html .ContentItem-actions, html .RichContent-actions {
             overflow-x: auto !important; white-space: nowrap !important;
@@ -1776,16 +1776,6 @@
             transform: none !important;
         }
         html body #zh-reading-collapse[hidden] { display: none !important; }
-        /* 窄窗口没有边沟时，「收起」代理改为仅图标的紧凑形态：贴右缘放在工具条上方，只占边沟，不压正文 */
-        html body #zh-reading-collapse.zh-compact {
-            right: max(10px, env(safe-area-inset-right)) !important;
-            bottom: max(196px, calc(env(safe-area-inset-bottom) + 180px)) !important;
-            width: 32px !important; min-width: 32px !important;
-            padding: 0 !important; font-size: 0 !important;
-        }
-        html body #zh-reading-collapse.zh-compact::before {
-            content: "︿"; font-size: 16px !important; line-height: 1 !important;
-        }
         html [data-zh-comment-proxy-host="true"] { display: none !important; }
         #zh-reading-collapse:hover, #zh-reading-collapse:focus-visible {
             background: var(--zh-reading-line, var(--zh-native-collapse-hover, #d5dfeb));
@@ -1907,7 +1897,8 @@
             '--zh-panel-muted': '#949ba4', '--zh-panel-soft': '#9aa1aa', '--zh-panel-line': '#2f3339', '--zh-panel-line-soft': '#262a30',
             '--zh-panel-hover': '#2f343b', '--zh-panel-btn-hover': '#272b31', '--zh-panel-chip': '#2a2e34', '--zh-panel-chip-hover': '#343941',
             '--zh-panel-chip-focus': '#3a4a5e', '--zh-panel-btn-focus': '#3a4a5e', '--zh-panel-chip-active': '#1f3a5c', '--zh-panel-accent': '#8fc2ff',
-            '--zh-panel-border': '#3a3f47', '--zh-panel-track': '#454b54'
+            '--zh-panel-border': '#3a3f47', '--zh-panel-track': '#454b54',
+            '--zh-panel-btn-fg': '#d3d8de', '--zh-panel-disabled-bg': '#2a2e34'
         } : {
             '--zh-panel-scheme': 'light',
             '--zh-native-collapse-bg': '#e8edf3', '--zh-native-collapse-fg': '#364152', '--zh-native-collapse-hover': '#d5dfeb',
@@ -1915,7 +1906,8 @@
             '--zh-panel-muted': '#8590a6', '--zh-panel-soft': '#888888', '--zh-panel-line': '#f0f0f0', '--zh-panel-line-soft': '#f9f9f9',
             '--zh-panel-hover': '#f4f4f4', '--zh-panel-btn-hover': '#f7f9fa', '--zh-panel-chip': '#f1f3f5', '--zh-panel-chip-hover': '#e4e8ed',
             '--zh-panel-chip-focus': '#d4e3f5', '--zh-panel-btn-focus': '#e6edf5', '--zh-panel-chip-active': '#e5efff', '--zh-panel-accent': '#1763bf',
-            '--zh-panel-border': '#dcdfe6', '--zh-panel-track': '#e4e7ed'
+            '--zh-panel-border': '#dcdfe6', '--zh-panel-track': '#e4e7ed',
+            '--zh-panel-btn-fg': '#555555', '--zh-panel-disabled-bg': '#f7f8fa'
         };
         if (palette.bg) {
             // 石墨灰：面板同样使用调色板的颜色
@@ -1924,6 +1916,9 @@
             values['--zh-panel-muted'] = palette.muted;
             values['--zh-panel-line'] = palette.line;
         }
+        // 顶栏 / 问题页按钮的悬停底色：石墨灰沿用调色板分隔线；浅色留空、走规则里与原版相同的 #edf1f5 回退值；
+        // 深色没有调色板，回退值是浅色，这里另给一个半透明灰
+        values['--zh-hover-line'] = palette.bg ? 'var(--zh-reading-line)' : dark ? 'rgba(127, 127, 127, 0.16)' : '';
         const rootStyle = document.documentElement.style;
         for (const [name, value] of Object.entries(values)) {
             if (rootStyle.getPropertyValue(name) !== value) rootStyle.setProperty(name, value);
@@ -1941,15 +1936,14 @@
     // 由它同时驱动 <html data-theme>（静态样式）和设计系统的 isDarkMode（运行时注入的样式）。
     // 浅色 / 深色只改这两个 Cookie——等价于点知乎自己的深色模式开关；石墨灰同样先把知乎切到深色再叠加调色板。
     // 运行中的页面通过知乎自己的跨标签页同步通道（storage 事件，键名 theme@sync）即时切换；
-    // 首屏时同步监听可能尚未挂载，启动后逐次校验，仍不一致则刷新一次兜底（绝不循环刷新）。
+    // 首屏时同步监听可能尚未挂载，启动后逐次校验并补发通知。
     // ============================================================
     const NATIVE_THEME = Object.freeze({
         themeCookie: 'themeApp',
         modeCookie: 'themeModeApp',
         syncKey: 'theme@sync',
         tabId: 'zhihu-quiet',
-        backupKey: 'zhihu_native_theme_backup',
-        reloadKey: 'zhihu_quiet_theme_reload'
+        backupKey: 'zhihu_native_theme_backup'
     });
     let nativeThemeSyncTs = 0;
     let appliedNativeTheme = null;
@@ -2049,24 +2043,13 @@
         appliedNativeTheme = wanted;
     }
 
-    // 启动后逐次校验：页面若仍未进入目标主题（同步监听晚于脚本触发，或首屏 Cookie 没写进去），补写并重发通知；
-    // 超过宽限期仍无效则刷新一次
+    // 启动后逐次校验：页面若仍未进入目标主题（同步监听晚于脚本触发，或首屏 Cookie 没写进去），补写并重发通知
     function scheduleNativeThemeCheck() {
-        const ticks = [800, 1600, 2800, 4200, 5400];
-        ticks.forEach(delay => setTimeout(() => {
+        [800, 1600, 2800, 4200, 5400].forEach(delay => setTimeout(() => {
             const wanted = config.enabled !== false ? resolveReadingTheme()?.siteTheme : null;
             if (!wanted || !document.documentElement || document.documentElement.getAttribute('data-theme') === wanted) return;
             applyNativeTheme();
             notifyNativeTheme(wanted, 'manual');
-            if (delay < ticks[ticks.length - 1]) return;
-            // 兜底：刷新一次让知乎在启动时读取 Cookie；会话存储里记下目标主题，同一标签页内不重复刷新
-            try {
-                if (sessionStorage.getItem(NATIVE_THEME.reloadKey) === wanted) return;
-                sessionStorage.setItem(NATIVE_THEME.reloadKey, wanted);
-            } catch (e) {
-                return;
-            }
-            location.reload();
         }, delay));
     }
 
@@ -3681,12 +3664,6 @@
                 if (!item) continue;
                 // 跳过评论区折叠，避免误收起其他模块。
                 if (button.closest('.Comments-container, .CommentsV2, [class*="CommentList"]')) continue;
-                // 原生操作栏已吸底、在视口内可见时，「收起」随手可点，不再叠一个悬浮代理去挡正文
-                const pinnedBar = button.closest('.ContentItem-actions, .RichContent-actions');
-                if (pinnedBar && getComputedStyle(pinnedBar).position === 'fixed') {
-                    const barRect = pinnedBar.getBoundingClientRect();
-                    if (barRect.height > 0 && barRect.top >= 0 && barRect.top < viewportHeight) continue;
-                }
                 const rect = item.getBoundingClientRect();
                 if (rect.bottom <= 64 || rect.top >= viewportHeight || rect.right <= 0 || rect.left >= viewportWidth) continue;
                 const distance = Math.abs(Math.max(64, rect.top) - viewportHeight * 0.3);
@@ -3776,12 +3753,8 @@
                 if (column) {
                     const rect = column.getBoundingClientRect();
                     const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
-                    const gutter = viewportWidth - rect.right;
-                    // 列右侧放不下完整按钮（约 100px）说明窗口里没有边沟：改为仅图标的紧凑形态，贴右缘放在工具条上方
-                    const compact = gutter < 108;
-                    const right = compact ? 10 : Math.max(12, Math.round(gutter + 12));
+                    const right = Math.max(12, Math.round(viewportWidth - rect.right + 12));
                     const maxWidth = Math.max(0, Math.floor(Math.min(viewportWidth, rect.width) - 24));
-                    readingCollapseButton.classList.toggle('zh-compact', compact);
                     readingCollapseButton.style.setProperty('--zh-collapse-right', `${right}px`);
                     readingCollapseButton.style.setProperty('--zh-collapse-max-width', `${maxWidth}px`);
                 }
@@ -3836,7 +3809,7 @@
             display: flex !important; flex-direction: column !important; align-items: center !important;
             background: var(--zh-tool-bg, #edf0f3) !important;
             color: var(--zh-tool-fg, #727b86) !important;
-            border: 1px solid var(--zh-tool-hover, #dfe5eb) !important; border-radius: 9px !important;
+            border: 0 !important; border-radius: 9px !important;
             box-shadow: none !important; z-index: 99998 !important;
             opacity: .65; transition: opacity .16s ease;
         }
@@ -3930,7 +3903,7 @@
             transition: all 0.25s ease;
         }
         .zh-b-master-card.disabled {
-            background: var(--zh-panel-chip, #f7f8fa);
+            background: var(--zh-panel-disabled-bg, #f7f8fa);
             border-color: var(--zh-panel-border, #e4e7ed);
         }
         .zh-b-master-info {
@@ -4051,7 +4024,7 @@
             transition: all 0.2s;
             border: 1px solid var(--zh-panel-border, #dcdfe6);
             background: var(--zh-panel-bg, #fff);
-            color: var(--zh-panel-fg, #555);
+            color: var(--zh-panel-btn-fg, #555);
         }
         .zh-b-btn:hover {
             background: var(--zh-panel-btn-hover, #f7f9fa);
@@ -4183,11 +4156,10 @@
                 <!-- 子项控制容器（总开关关闭时整体置灰禁用） -->
                 <div class="zh-b-sub-options ${config.enabled !== false ? '' : 'disabled'}" id="zh-b-sub-options">
                     <div class="zh-b-section">
-                        <div class="zh-b-item-name" id="zh-theme-label">阅读主题</div>
+                        <div class="zh-b-item-name" id="zh-theme-label">阅读配色</div>
                         <div class="zh-theme-buttons" role="group" aria-labelledby="zh-theme-label">
                             ${Object.entries(READING_THEMES).map(([key, theme]) => `<button type="button" class="zh-theme-button" data-theme="${key}" aria-pressed="${config.readingTheme === key}">${theme.name}</button>`).join('')}
                         </div>
-                        <div class="zh-b-item-desc" style="margin-top: 8px;">浅色／深色直接切换知乎自带的主题；石墨灰是脚本自带的柔和深灰配色，在知乎深色基础上叠加</div>
                     </div>
                     <!-- 常规功能开关列表 -->
                     ${itemsHtml}
