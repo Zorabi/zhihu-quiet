@@ -2,7 +2,7 @@
 // @name         知乎静阅
 // @name:zh-CN   知乎静阅
 // @namespace    dongx.zhihuquiet
-// @version      2.2.0
+// @version      2.2.1
 // @description  知乎桌面阅读优化脚本：响应式布局；浅色／深色直接切换知乎自带主题，另含脚本自带的石墨灰配色；支持悬浮收起、返回顶部和关键词去跳转。
 // @author       dongx
 // 原始脚本：知乎简化 1.36，作者 chengdu，MIT；个人修改 Copyright (c) 2026 dongx，AGPL-3.0-only。
@@ -250,6 +250,10 @@
         }
 
         let css = `
+        /* 版心两侧留白：宽窗口按视口比例收放，窄窗口也至少各留 30px——
+           右缘的悬浮工具条（贴边 32px 宽）只占这条边沟，不再压住正文 */
+        :root { --zh-frame: max(clamp(16px, 4vw, 48px), 60px); }
+
         /* 通用精致过渡（只过渡视觉属性，绝不过渡 width/left/transform，避免吸底栏与布局重算时产生抖动） */
         .Topstory-container, .Question-main, .Search-container, .Post-NormalMain, .Post-Main {
             transition: background-color 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
@@ -848,11 +852,15 @@
                2) 知乎原生 .RichContent-actions.is-fixed 带 slideInUp 动画，关键帧改的就是 transform，
                   脚本若强制 transform:translateX(-50%) 会与动画互相覆盖，表现为入场时左右跳动；
                3) 因此改用 left:0 + right:0 + margin:0 auto 居中，完全不碰 transform；
-               4) 宽度跟随正文列宽而非硬编码 694px，避免与知乎写入的 width 不一致时反复重排。 */
-            .ContentItem-actions.is-fixed,
-            .RichContent-actions.is-fixed,
-            [class*="ContentItem-actions"][class*="is-fixed"],
-            [class*="ContentItem-actions"][class*="fixed"] {
+               4) 宽度跟随正文列宽而非硬编码 694px，避免与知乎写入的 width 不一致时反复重排；
+               5) 选择器末尾的 [class] 用来抬高优先级：知乎自己有一条
+                  ".xxx .RichContent-actions.is-fixed { width: var(--container-main-column-width) !important }"，
+                  按它原生版心定宽。优先级不够时脚本只剩 left:0 + margin:auto 生效，结果是窄一截的操作栏被居中、
+                  与加宽后的正文列错位（实测 522px 对 710px）。 */
+            html body .ContentItem-actions.is-fixed[class],
+            html body .RichContent-actions.is-fixed[class],
+            html body [class*="ContentItem-actions"][class*="is-fixed"][class],
+            html body [class*="ContentItem-actions"][class*="fixed"][class] {
                 position: fixed !important;
                 bottom: 0 !important;
                 left: 0 !important;
@@ -973,8 +981,10 @@
             box-sizing: border-box !important;
         }
         html.zh-question-layout .QuestionPage [data-zh-question-shell="outer"] {
-            width: calc(100% - clamp(16px, 4vw, 48px)) !important;
+            width: calc(100% - var(--zh-frame)) !important;
             max-width: 1000px !important;
+            /* 回答区与首页卡片一致留 16px 左右内边距：去掉侧栏后正文列会铺到窗口边缘，文字贴边排满像被截断 */
+            padding-inline: 16px !important;
         }
         html.zh-question-layout,
         html.zh-question-layout body {
@@ -988,7 +998,7 @@
         }
         html.zh-question-layout .QuestionPage .QuestionHeader .QuestionHeader-content,
         html.zh-question-layout .QuestionPage .QuestionHeader-footer-inner {
-            width: calc(100% - clamp(16px, 4vw, 48px)) !important;
+            width: calc(100% - var(--zh-frame)) !important;
             max-width: 1000px !important;
             margin-inline: auto !important;
             padding-inline: 0 !important;
@@ -1106,7 +1116,7 @@
             css += `
             .Topstory-container, .Question-main, .Search-container,
             .Profile-main, .QuestionHeader-content {
-                width: calc(100% - clamp(16px, 4vw, 48px)) !important;
+                width: calc(100% - var(--zh-frame)) !important;
                 max-width: 1000px !important;
                 min-width: 0 !important;
                 margin-inline: auto !important;
@@ -1142,7 +1152,7 @@
                 margin-inline: auto !important;
             }
             .ContentItem-actions.is-fixed, .RichContent-actions.is-fixed {
-                max-width: calc(100% - clamp(16px, 4vw, 48px)) !important;
+                max-width: calc(100% - var(--zh-frame)) !important;
             }
             `;
         }
@@ -1766,6 +1776,16 @@
             transform: none !important;
         }
         html body #zh-reading-collapse[hidden] { display: none !important; }
+        /* 窄窗口没有边沟时，「收起」代理改为仅图标的紧凑形态：贴右缘放在工具条上方，只占边沟，不压正文 */
+        html body #zh-reading-collapse.zh-compact {
+            right: max(10px, env(safe-area-inset-right)) !important;
+            bottom: max(196px, calc(env(safe-area-inset-bottom) + 180px)) !important;
+            width: 32px !important; min-width: 32px !important;
+            padding: 0 !important; font-size: 0 !important;
+        }
+        html body #zh-reading-collapse.zh-compact::before {
+            content: "︿"; font-size: 16px !important; line-height: 1 !important;
+        }
         html [data-zh-comment-proxy-host="true"] { display: none !important; }
         #zh-reading-collapse:hover, #zh-reading-collapse:focus-visible {
             background: var(--zh-reading-line, var(--zh-native-collapse-hover, #d5dfeb));
@@ -3661,6 +3681,12 @@
                 if (!item) continue;
                 // 跳过评论区折叠，避免误收起其他模块。
                 if (button.closest('.Comments-container, .CommentsV2, [class*="CommentList"]')) continue;
+                // 原生操作栏已吸底、在视口内可见时，「收起」随手可点，不再叠一个悬浮代理去挡正文
+                const pinnedBar = button.closest('.ContentItem-actions, .RichContent-actions');
+                if (pinnedBar && getComputedStyle(pinnedBar).position === 'fixed') {
+                    const barRect = pinnedBar.getBoundingClientRect();
+                    if (barRect.height > 0 && barRect.top >= 0 && barRect.top < viewportHeight) continue;
+                }
                 const rect = item.getBoundingClientRect();
                 if (rect.bottom <= 64 || rect.top >= viewportHeight || rect.right <= 0 || rect.left >= viewportWidth) continue;
                 const distance = Math.abs(Math.max(64, rect.top) - viewportHeight * 0.3);
@@ -3750,8 +3776,12 @@
                 if (column) {
                     const rect = column.getBoundingClientRect();
                     const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
-                    const right = Math.max(12, Math.round(viewportWidth - rect.right + 12));
+                    const gutter = viewportWidth - rect.right;
+                    // 列右侧放不下完整按钮（约 100px）说明窗口里没有边沟：改为仅图标的紧凑形态，贴右缘放在工具条上方
+                    const compact = gutter < 108;
+                    const right = compact ? 10 : Math.max(12, Math.round(gutter + 12));
                     const maxWidth = Math.max(0, Math.floor(Math.min(viewportWidth, rect.width) - 24));
+                    readingCollapseButton.classList.toggle('zh-compact', compact);
                     readingCollapseButton.style.setProperty('--zh-collapse-right', `${right}px`);
                     readingCollapseButton.style.setProperty('--zh-collapse-max-width', `${maxWidth}px`);
                 }
