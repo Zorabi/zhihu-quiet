@@ -2,7 +2,7 @@
 // @name         知乎静阅
 // @name:zh-CN   知乎静阅
 // @namespace    dongx.zhihuquiet
-// @version      2.2.2
+// @version      2.2.3
 // @description  知乎桌面阅读优化脚本：响应式布局；浅色／深色直接切换知乎自带主题，另含脚本自带的石墨灰配色；支持悬浮收起、返回顶部和关键词去跳转。
 // @author       dongx
 // 原始脚本：知乎简化 1.36，作者 chengdu，MIT；个人修改 Copyright (c) 2026 dongx，AGPL-3.0-only。
@@ -1853,6 +1853,36 @@
                 background: transparent !important;
                 border-color: transparent !important;
                 box-shadow: none !important;
+            }
+        `;
+
+        css += `
+            /* 保留知乎原生展开按钮，增强摘要中的入口与悬停反馈。 */
+            html body .RichContent.is-collapsed .ContentItem-more {
+                display: inline-flex !important;
+                align-items: center;
+                gap: 4px;
+                padding: 2px 8px;
+                border-radius: 6px;
+                background: var(--zh-hover-line, #edf1f5) !important;
+                color: var(--zh-reading-accent, var(--zh-panel-accent, #1763bf)) !important;
+                font-weight: 600;
+                white-space: nowrap;
+                cursor: pointer;
+            }
+            html body .RichContent.is-collapsed .ContentItem-more:is(:hover, :focus-visible) {
+                background: color-mix(in srgb, var(--zh-hover-line, #edf1f5), currentColor 15%) !important;
+                text-decoration: underline;
+                outline: none;
+            }
+            @media (hover: hover) {
+                .RichContent.is-collapsed:has(.ContentItem-more) .RichContent-inner {
+                    cursor: pointer;
+                    border-radius: 4px;
+                }
+                .RichContent.is-collapsed:has(.ContentItem-more) .RichContent-inner:hover {
+                    background-color: var(--zh-hover-line, #edf1f5);
+                }
             }
         `;
 
