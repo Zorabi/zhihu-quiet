@@ -2,7 +2,7 @@
 // @name         知乎静阅
 // @name:zh-CN   知乎静阅
 // @namespace    dongx.zhihuquiet
-// @version      2.2.5
+// @version      2.2.6
 // @description  知乎桌面阅读优化脚本：响应式布局；浅色／深色直接切换知乎自带主题，另含脚本自带的石墨灰配色；支持悬浮收起、返回顶部和关键词去跳转。
 // @author       dongx
 // 原始脚本：知乎简化 1.36，作者 chengdu，MIT；个人修改 Copyright (c) 2026 dongx，AGPL-3.0-only。
@@ -934,7 +934,7 @@
             max-width: 100% !important;
             box-sizing: border-box !important;
         }
-        /* 展开状态不再沿用摘要的高度、行数或渐隐裁切；折叠状态维持原行为。 */
+        /* 展开状态不再沿用摘要的高度、行数或渐隐裁切。 */
         .RichContent:not(.is-collapsed) .RichContent-inner,
         .RichContent:not(.is-collapsed) .RichContent-inner .RichText {
             height: auto !important;
@@ -1857,35 +1857,71 @@
         `;
 
         css += `
-            /* 保留知乎原生展开按钮，增强摘要中的入口与悬停反馈。 */
+            /* 外层补偿留白，避免封面浮动时把右侧入口往里挤。 */
+            .RichContent.is-collapsed {
+                --zh-more-accent: var(--zh-reading-accent, var(--zh-panel-accent, #1763bf));
+                --zh-summary-hover: color-mix(in srgb, var(--zh-more-accent) ${theme?.siteTheme === 'light' ? 7 : 14}%, transparent);
+                --zh-summary-inset: 9px;
+            }
+            .RichContent.is-collapsed > span:has(> .RichContent-inner .ContentItem-more) {
+                display: block;
+                margin-inline: calc(-1 * var(--zh-summary-inset));
+            }
+            html body .RichContent.is-collapsed .RichContent-inner:has(.ContentItem-more) {
+                display: flow-root;
+                box-sizing: border-box;
+                min-width: min(8em, 100%) !important;
+                /* 折叠文本仍由知乎截断，外层要容得下换行后的展开按钮。 */
+                max-height: none;
+                padding: 4px var(--zh-summary-inset);
+                border-radius: 8px;
+            }
+            /* 原生按钮靠在末行右端，空间不足时整体换行。 */
             html body .RichContent.is-collapsed .ContentItem-more {
-                display: table !important;
-                margin: 4px 0 0 auto !important;
-                padding: 2px 6px;
-                border-radius: 4px;
+                float: right;
+                display: flex !important;
+                align-items: center;
+                gap: 6px;
+                margin: 0 0 0 8px !important;
+                padding: 0 0 0 4px;
+                min-height: 25px;
+                border: 0;
+                outline: none;
+                box-shadow: none;
                 background: transparent !important;
-                color: var(--zh-reading-accent, var(--zh-panel-accent, #1763bf)) !important;
-                font-size: inherit;
-                line-height: inherit;
-                font-weight: 500;
+                color: var(--zh-more-accent) !important;
+                font-size: 13px;
+                line-height: 1.5;
+                font-weight: 400;
+                text-decoration: none;
                 white-space: nowrap;
                 cursor: pointer;
             }
-            html body .RichContent.is-collapsed .ContentItem-more:is(:hover, :focus-visible) {
-                background: color-mix(in srgb, currentColor 20%, transparent) !important;
-                text-decoration: underline;
-                text-underline-offset: 3px;
-                outline: none;
+            html body .RichContent.is-collapsed .ContentItem-more .ContentItem-arrowIcon {
+                width: 18px;
+                height: 18px;
+                margin: 0;
+                border-radius: 50%;
+                color: inherit !important;
+                background: color-mix(in srgb, currentColor 14%, transparent);
+            }
+            .RichContent.is-collapsed .RichContent-inner:has(.ContentItem-more:focus-visible) {
+                background-color: var(--zh-summary-hover);
             }
             @media (hover: hover) {
-                .RichContent.is-collapsed:has(.ContentItem-more) .RichContent-inner {
+                .RichContent.is-collapsed .RichContent-inner:has(.ContentItem-more:enabled):hover {
                     cursor: pointer;
-                    border-radius: 4px;
-                }
-                .RichContent.is-collapsed:has(.ContentItem-more) .RichContent-inner:hover {
-                    background-color: color-mix(in srgb, var(--zh-reading-accent, var(--zh-panel-accent, #1763bf)) 14%, transparent);
+                    background-color: var(--zh-summary-hover);
                 }
             }
+            html body .RichContent.is-collapsed .ContentItem-more:enabled:is(:hover, :focus-visible) {
+                color: color-mix(in srgb, var(--zh-more-accent) 60%, var(--zh-panel-title, currentColor)) !important;
+            }
+            html body .RichContent.is-collapsed .ContentItem-more:enabled:is(:hover, :focus-visible) .ContentItem-arrowIcon {
+                background: color-mix(in srgb, currentColor 28%, transparent);
+            }
+            html body .RichContent.is-collapsed .ContentItem-more:enabled:active { opacity: .75; }
+            html body .RichContent.is-collapsed .ContentItem-more:disabled { opacity: .5; cursor: default; }
         `;
 
         return css;
